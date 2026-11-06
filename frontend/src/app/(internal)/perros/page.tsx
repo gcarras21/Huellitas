@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase/client';
-import { Plus, X, Dog, Edit2 } from 'lucide-react';
+import { Plus, X, Dog, Edit2, Search, CheckCircle2, Heart } from 'lucide-react';
 import styles from './perros.module.css';
 
 export default function PerrosPage() {
@@ -12,6 +12,8 @@ export default function PerrosPage() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [uploadingImg, setUploadingImg] = useState(false);
   const [editingDogId, setEditingDogId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'available' | 'adopted'>('all');
 
   // Form State
   const [formData, setFormData] = useState({
@@ -24,6 +26,7 @@ export default function PerrosPage() {
     energy_level: '',
     temperament: '',
     health_status: '',
+    is_adopted: false,
     good_with_kids: false,
     good_with_other_dogs: false,
     good_with_cats: false,
@@ -59,6 +62,7 @@ export default function PerrosPage() {
       energy_level: dog.energy_level || '',
       temperament: dog.temperament || '',
       health_status: dog.health_status || '',
+      is_adopted: dog.is_adopted || false,
       good_with_kids: dog.good_with_kids || false,
       good_with_other_dogs: dog.good_with_other_dogs || false,
       good_with_cats: dog.good_with_cats || false,
@@ -71,9 +75,25 @@ export default function PerrosPage() {
 
   const handleNewClick = () => {
     setEditingDogId(null);
-    setFormData({ name: '', photo_url: '', breed: '', color: '', age_months: '', size: '', energy_level: '', temperament: '', health_status: '', good_with_kids: false, good_with_other_dogs: false, good_with_cats: false, experience_level_required: 'Apto para primerizos', housing_type_recommended: 'Casa chica (patio chico/sin patio)' });
+    setFormData({ 
+      name: '', photo_url: '', breed: '', color: '', age_months: '', size: '', energy_level: '', 
+      temperament: '', health_status: '', is_adopted: false, good_with_kids: false, 
+      good_with_other_dogs: false, good_with_cats: false, 
+      experience_level_required: 'Apto para primerizos', 
+      housing_type_recommended: 'Casa chica (patio chico/sin patio)' 
+    });
     setImageFile(null);
     setIsModalOpen(true);
+  };
+
+  const toggleAdopted = async (dogId: string, currentStatus: boolean) => {
+    const nextStatus = !currentStatus;
+    setDogs(prev => prev.map(d => d.id === dogId ? { ...d, is_adopted: nextStatus } : d));
+    const { error } = await supabase.from('dogs').update({ is_adopted: nextStatus }).eq('id', dogId);
+    if (error) {
+      alert("Error al actualizar estado de adopción: " + error.message);
+      fetchDogs();
+    }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -119,6 +139,7 @@ export default function PerrosPage() {
       energy_level: formData.energy_level || null,
       temperament: formData.temperament || null,
       health_status: formData.health_status || null,
+      is_adopted: formData.is_adopted,
       good_with_kids: formData.good_with_kids,
       good_with_other_dogs: formData.good_with_other_dogs,
       good_with_cats: formData.good_with_cats,
@@ -140,11 +161,26 @@ export default function PerrosPage() {
     } else {
       setIsModalOpen(false);
       setImageFile(null);
-      setFormData({ name: '', photo_url: '', breed: '', color: '', age_months: '', size: '', energy_level: '', temperament: '', health_status: '', good_with_kids: false, good_with_other_dogs: false, good_with_cats: false, experience_level_required: 'Apto para primerizos', housing_type_recommended: 'Casa chica (patio chico/sin patio)' });
+      setFormData({ 
+        name: '', photo_url: '', breed: '', color: '', age_months: '', size: '', energy_level: '', 
+        temperament: '', health_status: '', is_adopted: false, good_with_kids: false, 
+        good_with_other_dogs: false, good_with_cats: false, 
+        experience_level_required: 'Apto para primerizos', 
+        housing_type_recommended: 'Casa chica (patio chico/sin patio)' 
+      });
       fetchDogs();
     }
     setUploadingImg(false);
   };
+
+  const filteredDogs = dogs.filter(dog => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch = (dog.name || '').toLowerCase().includes(q) || (dog.breed || '').toLowerCase().includes(q);
+    if (!matchesSearch) return false;
+    if (statusFilter === 'available') return !dog.is_adopted;
+    if (statusFilter === 'adopted') return dog.is_adopted;
+    return true;
+  });
 
   return (
     <>
@@ -158,24 +194,77 @@ export default function PerrosPage() {
         </button>
       </div>
 
+      {/* TOOLBAR: Buscador y Filtros */}
+      <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', background: 'white', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.6rem 1rem', flex: 1, minWidth: '220px', maxWidth: '420px' }}>
+          <Search size={18} color="var(--text-muted)" style={{ marginRight: '8px', flexShrink: 0 }} />
+          <input 
+            type="text" 
+            placeholder="Buscar por nombre o raza..." 
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.9rem' }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px' }}>
+          {(['all', 'available', 'adopted'] as const).map(f => (
+            <button
+              key={f}
+              onClick={() => setStatusFilter(f)}
+              style={{
+                padding: '0.5rem 1rem',
+                borderRadius: '20px',
+                border: '1px solid',
+                borderColor: statusFilter === f ? 'var(--primary-orange)' : 'var(--border-color)',
+                backgroundColor: statusFilter === f ? 'var(--primary-orange-light)' : 'white',
+                color: statusFilter === f ? 'var(--primary-orange)' : 'var(--text-muted)',
+                fontWeight: 600,
+                fontSize: '0.85rem',
+                cursor: 'pointer'
+              }}
+            >
+              {f === 'all' ? 'Todos' : f === 'available' ? 'Disponibles' : 'Adoptados'}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {loading ? (
         <p>Cargando perritos...</p>
-      ) : dogs.length === 0 ? (
+      ) : filteredDogs.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
           <Dog size={64} style={{ margin: '0 auto 1rem', opacity: 0.3 }} />
-          <h3 style={{fontSize: '1.2rem', marginBottom: '0.5rem', color: 'var(--text-dark)'}}>Catálogo Vacío</h3>
-          <p>No hay perritos registrados aún en la base de datos.<br/>¡Haz clic en "Nuevo Ingreso" para registrar a Luna o Max!</p>
+          <h3 style={{fontSize: '1.2rem', marginBottom: '0.5rem', color: 'var(--text-dark)'}}>Sin resultados</h3>
+          <p>No se encontraron perros con los filtros actuales.</p>
         </div>
       ) : (
         <div className={styles.grid}>
-          {dogs.map(dog => (
-            <div key={dog.id} className={styles.card}>
-              <img 
-                src={dog.photo_url || "https://images.unsplash.com/photo-1543466835-00a7907e9de1?q=80&w=600&auto=format&fit=crop"} 
-                alt={dog.name} 
-                className={styles.cardImg} 
-              />
-              <div className={styles.cardBody}>
+          {filteredDogs.map(dog => (
+            <div key={dog.id} className={styles.card} style={{ position: 'relative', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ position: 'relative' }}>
+                <img 
+                  src={dog.photo_url || "https://images.unsplash.com/photo-1543466835-00a7907e9de1?q=80&w=600&auto=format&fit=crop"} 
+                  alt={dog.name} 
+                  className={styles.cardImg} 
+                />
+                <span style={{
+                  position: 'absolute',
+                  top: '10px',
+                  right: '10px',
+                  backgroundColor: dog.is_adopted ? '#10b981' : 'var(--primary-orange)',
+                  color: 'white',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  padding: '3px 8px',
+                  borderRadius: '12px',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.2)'
+                }}>
+                  {dog.is_adopted ? '✓ Adoptado' : 'En Adopción'}
+                </span>
+              </div>
+              
+              <div className={styles.cardBody} style={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
                 <div className={styles.cardTitle}>
                   {dog.name}
                   <button onClick={() => openEditModal(dog)} style={{background:'transparent', border:'none', cursor:'pointer', color:'var(--text-muted)'}} title="Editar expediente">
@@ -187,11 +276,31 @@ export default function PerrosPage() {
                   {dog.age_months !== null && <span className={styles.tag}>{dog.age_months} meses</span>}
                   {dog.good_with_kids && <span className={styles.tag} style={{background: 'var(--success-green-light)', color: 'var(--success-green)', borderColor: 'var(--success-green)'}}>Kids Friendly</span>}
                 </div>
-                <p style={{fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5}}>
+                <p style={{fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5, marginBottom: '1rem'}}>
                   <strong>Raza:</strong> {dog.breed || 'Mestizo'} | <strong>Color:</strong> {dog.color || 'No especificado'}<br/>
                   <strong>Temperamento:</strong> {dog.temperament || 'No especificado'}<br/>
                   <strong>Salud:</strong> {dog.health_status || 'No especificado'}
                 </p>
+
+                <div style={{ marginTop: 'auto', paddingTop: '8px', borderTop: '1px solid var(--border-color)' }}>
+                  <button
+                    onClick={() => toggleAdopted(dog.id, !!dog.is_adopted)}
+                    style={{
+                      width: '100%',
+                      padding: '0.5rem',
+                      borderRadius: '6px',
+                      border: '1px solid',
+                      borderColor: dog.is_adopted ? '#cbd5e1' : '#10b981',
+                      backgroundColor: dog.is_adopted ? '#f8fafc' : '#ecfdf5',
+                      color: dog.is_adopted ? '#64748b' : '#047857',
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {dog.is_adopted ? 'Desmarcar Adoptado' : 'Marcar como Adoptado'}
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -329,6 +438,10 @@ export default function PerrosPage() {
                     <label style={{display:'flex', alignItems:'center', gap: '8px', fontWeight: 400, color: 'var(--text-dark)'}}>
                       <input type="checkbox" name="good_with_cats" checked={formData.good_with_cats} onChange={handleInputChange} style={{width:'18px', height:'18px', cursor:'pointer'}} />
                       Bueno con Gatos
+                    </label>
+                    <label style={{display:'flex', alignItems:'center', gap: '8px', fontWeight: 600, color: '#16a34a', marginTop: '4px'}}>
+                      <input type="checkbox" name="is_adopted" checked={formData.is_adopted} onChange={handleInputChange} style={{width:'18px', height:'18px', cursor:'pointer'}} />
+                      Perro Adoptado (En Familia)
                     </label>
                   </div>
                 </div>

@@ -23,7 +23,7 @@ export default function ReportsPage() {
 
       // 1. KPI Data
       const { count: cDogs } = await supabase.from('dogs').select('*', { count: 'exact', head: true });
-      const { count: cAdopted } = await supabase.from('dogs').select('*', { count: 'exact', head: true }).eq('status', 'adopted');
+      const { count: cAdopted } = await supabase.from('dogs').select('*', { count: 'exact', head: true }).eq('is_adopted', true);
       const { count: cPending } = await supabase.from('adoption_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending');
       const { count: cUsers } = await supabase.from('profiles').select('*', { count: 'exact', head: true });
 
@@ -37,10 +37,12 @@ export default function ReportsPage() {
       // 2. Chart: Requests by Status
       const { data: requests } = await supabase.from('adoption_requests').select('status');
       if (requests) {
-        const counts: Record<string, number> = { pending: 0, approved: 0, rejected: 0 };
+        const counts: Record<string, number> = { pending: 0, reviewing: 0, interview: 0, approved: 0, rejected: 0 };
         requests.forEach(r => counts[r.status] = (counts[r.status] || 0) + 1);
         setSolicitudData([
-          { name: 'Pendientes', value: counts.pending },
+          { name: 'Recibidas', value: counts.pending },
+          { name: 'En Revisión', value: counts.reviewing },
+          { name: 'Entrevista', value: counts.interview },
           { name: 'Aprobadas', value: counts.approved },
           { name: 'Rechazadas', value: counts.rejected }
         ]);
@@ -49,15 +51,17 @@ export default function ReportsPage() {
       // 3. Chart: Dogs by Size
       const { data: dogs } = await supabase.from('dogs').select('size');
       if (dogs) {
-        const counts: Record<string, number> = { Pequeño: 0, Mediano: 0, Grande: 0 };
+        const counts = { Pequeño: 0, Mediano: 0, Grande: 0 };
         dogs.forEach(d => {
-          if (counts[d.size] !== undefined) counts[d.size]++;
-          else counts[d.size] = 1;
+          const s = (d.size || '').toLowerCase();
+          if (s.includes('pequeñ') || s.includes('chico') || s.includes('small')) counts.Pequeño++;
+          else if (s.includes('grande') || s.includes('large')) counts.Grande++;
+          else counts.Mediano++;
         });
         setSizeData([
-          { name: 'Pequeños', value: counts['Pequeño'] || 0 },
-          { name: 'Medianos', value: counts['Mediano'] || 0 },
-          { name: 'Grandes', value: counts['Grande'] || 0 }
+          { name: 'Pequeños', value: counts.Pequeño },
+          { name: 'Medianos', value: counts.Mediano },
+          { name: 'Grandes', value: counts.Grande }
         ]);
       }
 
@@ -66,7 +70,7 @@ export default function ReportsPage() {
     loadData();
   }, []);
 
-  const COLORS = ['#ff7a00', '#52c41a', '#f5222d'];
+  const COLORS = ['#64748b', '#0284c7', '#8b5cf6', '#16a34a', '#ef4444'];
   const SIZE_COLORS = ['#ffc53d', '#ff7a00', '#d4380d'];
 
   return (

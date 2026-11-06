@@ -156,3 +156,19 @@
   width: 90%;
   max-width: 500px;
 }
+
+@media (max-width: 800px) {
+  .layout {
+    flex-direction: column;
+    height: auto;
+    overflow: visible;
+  }
+  .sidebar {
+    flex: 0 0 auto;
+    max-height: 220px;
+    width: 100%;
+  }
+  .content {
+    min-height: 400px;
+  }
+}

@@ -49,7 +49,19 @@ export async function POST(request: Request) {
         });
 
         const data = await response.json();
-        const reply = data.choices[0].message.content;
+        const reply = data?.choices?.[0]?.message?.content || 'No pude generar una respuesta.';
+
+        if (data?.usage) {
+          try {
+            await supabase.from('ai_usage').insert({
+              prompt_tokens: data.usage.prompt_tokens,
+              completion_tokens: data.usage.completion_tokens,
+              total_tokens: data.usage.total_tokens
+            });
+          } catch (mErr) {
+            console.warn('Error registrando métricas de IA:', mErr);
+          }
+        }
 
         return NextResponse.json({ reply });
     } catch (e: any) {

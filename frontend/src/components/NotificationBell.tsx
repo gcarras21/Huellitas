@@ -81,30 +81,34 @@ export default function NotificationBell() {
         .from('medical_records')
         .select(`
           id,
-          treatment_type,
+          record_type,
           description,
-          due_date,
-          status,
+          next_due_date,
           dogs ( name )
         `)
-        .order('due_date', { ascending: true })
+        .not('next_due_date', 'is', null)
+        .order('next_due_date', { ascending: true })
         .limit(5);
 
       if (meds) {
         meds.forEach((m: any) => {
           const dogName = m.dogs?.name || 'Perrito';
-          const time = m.due_date ? new Date(m.due_date).toLocaleDateString('es-ES', {
+          const time = m.next_due_date ? new Date(m.next_due_date).toLocaleDateString('es-ES', {
             day: 'numeric',
             month: 'short'
           }) : 'Próxima';
 
+          const typeName = m.record_type === 'vaccine' ? 'Vacuna' 
+            : m.record_type === 'deworming' ? 'Desparasitación' 
+            : m.record_type === 'surgery' ? 'Cirugía' : 'Revisión';
+
           items.push({
             id: `med-${m.id}`,
             type: 'medica',
-            title: `Cita Médica: ${m.treatment_type || 'Tratamiento'}`,
-            description: `${dogName}: ${m.description || 'Revisión veterinaria programada.'}`,
+            title: `Cita Médica: ${typeName}`,
+            description: `${dogName}: ${m.description || 'Atención veterinaria programada.'}`,
             timeAgo: `Fecha: ${time}`,
-            timestamp: m.due_date ? new Date(m.due_date).getTime() : Date.now(),
+            timestamp: m.next_due_date ? new Date(m.next_due_date).getTime() : Date.now(),
             link: '/health'
           });
         });
@@ -215,6 +219,7 @@ export default function NotificationBell() {
             top: '46px',
             right: 0,
             width: '360px',
+            maxWidth: 'calc(100vw - 32px)',
             maxHeight: '480px',
             backgroundColor: '#ffffff',
             borderRadius: '16px',

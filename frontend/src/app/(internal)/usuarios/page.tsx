@@ -143,7 +143,8 @@ export default function UsuariosPage() {
         </div>
       </div>
 
-      <div style={{backgroundColor: 'var(--panel-bg)', borderRadius: '16px', border: '1px solid var(--border-color)', overflow: 'hidden'}}>
+      <div style={{backgroundColor: 'var(--panel-bg)', borderRadius: '16px', border: '1px solid var(--border-color)', overflow: 'hidden', overflowX: 'auto'}}>
+        <div style={{minWidth: '580px'}}>
         <div style={{display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 100px', padding: '1rem 1.5rem', backgroundColor: '#f9f9f9', borderBottom: '1px solid var(--border-color)', fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-muted)'}}>
           <div>USUARIO</div>
           <div>ROL</div>
@@ -161,16 +162,16 @@ export default function UsuariosPage() {
             const isMe = profile.id === currentUserId;
             return (
               <div key={profile.id} style={{display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 100px', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border-color)', alignItems: 'center', backgroundColor: isMe ? '#fffaf5' : 'transparent'}}>
-                <div style={{display: 'flex', alignItems: 'center', gap: '12px'}}>
-                  <div style={{width: '40px', height: '40px', borderRadius: '50%', backgroundColor: 'var(--primary-orange-light)', color: 'var(--primary-orange)', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
+                <div style={{display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0}}>
+                  <div style={{width: '40px', height: '40px', borderRadius: '50%', backgroundColor: 'var(--primary-orange-light)', color: 'var(--primary-orange)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0}}>
                     <UserCircle size={24} />
                   </div>
-                  <div>
-                    <div style={{fontWeight: 700, color: 'var(--text-dark)'}}>
+                  <div style={{minWidth: 0, overflow: 'hidden'}}>
+                    <div style={{fontWeight: 700, color: 'var(--text-dark)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap'}}>
                       {profile.full_name || 'Usuario sin nombre'} {isMe && <span style={{fontSize:'0.75rem', color:'var(--primary-orange)', fontWeight:600}}>(Tú)</span>}
                     </div>
-                    <div style={{fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px'}}>
-                      <Mail size={12}/> ID: {profile.id.substring(0,8)}
+                    <div style={{fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap'}}>
+                      <Mail size={12} style={{flexShrink: 0}}/> {profile.email || `ID: ${profile.id.substring(0,8)}`}
                     </div>
                   </div>
                 </div>
@@ -198,6 +199,7 @@ export default function UsuariosPage() {
             );
           })
         )}
+        </div>
       </div>
 
       {/* Modal para Editar Rol */}

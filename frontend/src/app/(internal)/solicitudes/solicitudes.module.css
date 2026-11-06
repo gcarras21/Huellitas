@@ -343,6 +343,20 @@
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@media (max-width: 1024px) {
+  .kanbanContainer {
+    overflow-x: auto;
+    padding-bottom: 1rem;
+    height: auto;
+    min-height: calc(100vh - 200px);
+    -webkit-overflow-scrolling: touch;
+  }
+  .column {
+    min-width: 280px;
+    flex: 0 0 280px;
+  }
+}
+
 @media (max-width: 860px) {
   .modalBody {
     grid-template-columns: 1fr;

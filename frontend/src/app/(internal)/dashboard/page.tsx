@@ -32,7 +32,7 @@ export default function DashboardPage() {
       const { data: dogsData } = await supabase.from('dogs').select('*');
       if (dogsData) {
         setTotalDogs(dogsData.length);
-        setAvailableDogs(dogsData.filter(d => d.status !== 'adopted').length);
+        setAvailableDogs(dogsData.filter(d => !d.is_adopted).length);
         setFosterDogs(dogsData.filter(d => d.foster_home_id !== null).length);
       }
 
@@ -136,7 +136,7 @@ export default function DashboardPage() {
                 <div className={`icon-box ${getMedColor(med.record_type)}`}>{getMedIcon(med.record_type)}</div>
                 <div>
                   <div className="list-item-title">{translateType(med.record_type)}: {med.dogs?.name}</div>
-                  <div className="list-item-subtitle">{med.notes?.substring(0, 20) || 'Sin notas extra'}</div>
+                  <div className="list-item-subtitle">{med.description?.substring(0, 30) || 'Sin notas extra'}</div>
                 </div>
               </div>
               <div className="list-item-right" style={{fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)'}}>{formatDate(med.next_due_date)}</div>

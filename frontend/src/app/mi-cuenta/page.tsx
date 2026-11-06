@@ -307,6 +307,17 @@ export default function ClientDashboard() {
   return (
     <div className={styles.container}>
       {/* --- SIDEBAR --- */}
+      {isMobileMenuOpen && (
+        <div 
+          onClick={() => setIsMobileMenuOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            zIndex: 90
+          }}
+        />
+      )}
       <aside className={`${styles.sidebar} ${isMobileMenuOpen ? styles.open : ''}`}>
         <button className={styles.closeSidebarBtn} onClick={() => setIsMobileMenuOpen(false)}>
           <X size={24} />
@@ -538,18 +549,45 @@ export default function ClientDashboard() {
         {/* --- CATALOG VIEW --- */}
         {currentView === 'catalog' && (
           <div className={styles.catalogGrid}>
-            {allDogs.map(dog => (
-              <div key={dog.id} style={{backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden'}}>
-                <img src={dog.photo_url || "https://images.unsplash.com/photo-1543466835-00a7907e9de1?q=80&w=600&auto=format&fit=crop"} alt={dog.name} style={{width: '100%', height: '180px', objectFit: 'contain', backgroundColor: '#f1f5f9'}} />
-                <div style={{padding: '1rem'}}>
-                  <h3 style={{fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.5rem 0'}}>{dog.name}</h3>
-                  <div style={{display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '0.75rem'}}>
-                    {dog.size && <span style={{fontSize: '0.7rem', padding: '2px 8px', borderRadius: '12px', backgroundColor: '#f1f5f9', color: '#475569'}}>{dog.size}</span>}
+            {allDogs.map(dog => {
+              const hasActiveRequest = myRequests.some(r => r.dog_id === dog.id);
+              return (
+                <div key={dog.id} style={{backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', display: 'flex', flexDirection: 'column'}}>
+                  <img src={dog.photo_url || "https://images.unsplash.com/photo-1543466835-00a7907e9de1?q=80&w=600&auto=format&fit=crop"} alt={dog.name} style={{width: '100%', height: '180px', objectFit: 'contain', backgroundColor: '#f1f5f9'}} />
+                  <div style={{padding: '1rem', display: 'flex', flexDirection: 'column', flexGrow: 1}}>
+                    <h3 style={{fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.5rem 0'}}>{dog.name}</h3>
+                    <div style={{display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '0.75rem'}}>
+                      {dog.size && <span style={{fontSize: '0.7rem', padding: '2px 8px', borderRadius: '12px', backgroundColor: '#f1f5f9', color: '#475569'}}>{dog.size}</span>}
+                      {dog.is_adopted && <span style={{fontSize: '0.7rem', padding: '2px 8px', borderRadius: '12px', backgroundColor: '#ecfdf5', color: '#047857', fontWeight: 700}}>✓ Adoptado</span>}
+                    </div>
+                    <p style={{fontSize: '0.8rem', color: '#64748b', margin: '0 0 1rem 0'}}><strong>Raza:</strong> {dog.breed || 'Mestizo'}</p>
+
+                    <div style={{marginTop: 'auto', display: 'flex', gap: '8px'}}>
+                      <button 
+                        onClick={() => setSelectedDog(dog)} 
+                        style={{flex: 1, backgroundColor: '#f8fafc', color: '#475569', border: '1px solid #cbd5e1', padding: '0.6rem', borderRadius: '8px', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer'}}
+                      >
+                        Ver Ficha
+                      </button>
+                      {!dog.is_adopted && (
+                        hasActiveRequest ? (
+                          <span style={{fontSize: '0.75rem', color: '#f59e0b', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px'}}>
+                            En trámite
+                          </span>
+                        ) : (
+                          <button 
+                            onClick={() => requestAdoption(dog.id)} 
+                            style={{flex: 1, backgroundColor: 'var(--primary-orange)', color: 'white', border: 'none', padding: '0.6rem', borderRadius: '8px', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer'}}
+                          >
+                            Adoptar
+                          </button>
+                        )
+                      )}
+                    </div>
                   </div>
-                  <p style={{fontSize: '0.8rem', color: '#64748b', margin: 0}}><strong>Raza:</strong> {dog.breed || 'Mestizo'}</p>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

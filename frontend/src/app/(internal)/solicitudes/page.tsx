@@ -199,6 +199,29 @@ export default function SolicitudesPage() {
       console.error('Error al actualizar fase:', error);
       alert('Error al actualizar fase de la solicitud: ' + (error.message || 'Error desconocido'));
       fetchRequests();
+      return;
+    }
+
+    // Automations upon approval
+    if (newStatus === 'approved') {
+      const targetReq = requests.find(r => r.id === reqId) || selectedRequest;
+      if (targetReq?.dog_id) {
+        await supabase.from('dogs').update({ is_adopted: true }).eq('id', targetReq.dog_id);
+      }
+      try {
+        const in15Days = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        const { data: existingF } = await supabase.from('post_adoption_followups').select('id').eq('adoption_request_id', reqId);
+        if (!existingF || existingF.length === 0) {
+          await supabase.from('post_adoption_followups').insert({
+            adoption_request_id: reqId,
+            scheduled_date: in15Days,
+            status: 'pending',
+            notes: 'Primer seguimiento post-adopción programado a 15 días para verificar adaptación al nuevo hogar.'
+          });
+        }
+      } catch (fErr) {
+        console.warn('No se pudo crear seguimiento automático:', fErr);
+      }
     }
   };
 
@@ -251,6 +274,28 @@ export default function SolicitudesPage() {
       setSaveSuccessMsg('¡Evaluación guardada exitosamente!');
       setRequests(prev => prev.map(r => r.id === selectedRequest.id ? { ...r, notes: notesStr, status: targetStatus } : r));
       setSelectedRequest((prev: any) => ({ ...prev, notes: notesStr, status: targetStatus }));
+      
+      // Automations upon approval
+      if (targetStatus === 'approved') {
+        if (selectedRequest.dog_id) {
+          await supabase.from('dogs').update({ is_adopted: true }).eq('id', selectedRequest.dog_id);
+        }
+        try {
+          const in15Days = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+          const { data: existingF } = await supabase.from('post_adoption_followups').select('id').eq('adoption_request_id', selectedRequest.id);
+          if (!existingF || existingF.length === 0) {
+            await supabase.from('post_adoption_followups').insert({
+              adoption_request_id: selectedRequest.id,
+              scheduled_date: in15Days,
+              status: 'pending',
+              notes: 'Primer seguimiento post-adopción programado a 15 días para verificar adaptación al nuevo hogar.'
+            });
+          }
+        } catch (fErr) {
+          console.warn('No se pudo crear seguimiento automático:', fErr);
+        }
+      }
+
       setTimeout(() => setSaveSuccessMsg(''), 3000);
     }
   };
