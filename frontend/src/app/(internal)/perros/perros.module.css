@@ -43,9 +43,16 @@
 
 .cardImg {
   width: 100%;
-  height: 180px;
-  object-fit: contain;
+  height: 190px;
+  object-fit: cover;
+  object-position: center 20%;
   background-color: #f8fafc;
+}
+
+.formRow2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
 }
 
 .cardBody {
@@ -128,6 +135,9 @@
     max-height: 94vh;
   }
   .grid {
+    grid-template-columns: 1fr;
+  }
+  .formRow2 {
     grid-template-columns: 1fr;
   }
 }

@@ -9,9 +9,10 @@ export default function DonarPage() {
   const [customAmount, setCustomAmount] = useState<string>('');
   const [showThankYouModal, setShowThankYouModal] = useState<boolean>(false);
 
-  const finalAmount = selectedAmount === 'custom' ? (Number(customAmount) || 0) : selectedAmount;
+  const finalAmount = selectedAmount === 'custom' ? Math.max(0, Number(customAmount) || 0) : selectedAmount;
 
   const handleDonateClick = () => {
+    if (finalAmount <= 0) return;
     setShowThankYouModal(true);
   };
 
@@ -75,6 +76,7 @@ export default function DonarPage() {
             <div style={{marginTop: '0.75rem', display: 'flex', justifyContent: 'center'}}>
               <input
                 type="number"
+                min="1"
                 placeholder="Ej. 350"
                 value={customAmount}
                 onChange={e => setCustomAmount(e.target.value)}
@@ -95,7 +97,9 @@ export default function DonarPage() {
         </div>
 
         <button 
+          type="button"
           onClick={handleDonateClick}
+          disabled={finalAmount <= 0}
           style={{
             width: '100%', 
             padding: '1.1rem', 
@@ -109,7 +113,8 @@ export default function DonarPage() {
             alignItems: 'center', 
             justifyContent: 'center', 
             gap: '10px', 
-            cursor: 'pointer', 
+            cursor: finalAmount <= 0 ? 'not-allowed' : 'pointer',
+            opacity: finalAmount <= 0 ? 0.55 : 1,
             boxShadow: '0 4px 14px rgba(255, 127, 80, 0.35)', 
             marginBottom: '1.25rem',
             transition: 'transform 0.15s ease'
@@ -131,29 +136,39 @@ export default function DonarPage() {
 
       {/* Modal Simbólico de Agradecimiento */}
       {showThankYouModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1.25rem'
-        }}>
-          <div style={{
-            backgroundColor: 'white',
-            borderRadius: '24px',
-            padding: '2.5rem 1.75rem',
-            maxWidth: '480px',
-            width: '100%',
-            textAlign: 'center',
-            position: 'relative',
-            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)'
-          }}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setShowThankYouModal(false)}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+            padding: '1.25rem'
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              backgroundColor: 'white',
+              borderRadius: '24px',
+              padding: '2.25rem 1.5rem',
+              maxWidth: '480px',
+              width: '100%',
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              textAlign: 'center',
+              position: 'relative',
+              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)'
+            }}
+          >
             <button 
               onClick={() => setShowThankYouModal(false)}
               style={{

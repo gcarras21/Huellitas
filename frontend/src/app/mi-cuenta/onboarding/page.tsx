@@ -1,15 +1,17 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
-import { Dog, Home, User, CheckCircle, LogOut, AlertCircle } from 'lucide-react';
+import { Dog, Home, User, CheckCircle, LogOut, AlertCircle, ArrowLeft } from 'lucide-react';
 import styles from './onboarding.module.css';
 
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [formData, setFormData] = useState({
     housing_type: 'Departamento / Espacio chico',
@@ -17,7 +19,7 @@ export default function OnboardingPage() {
     has_dogs: false,
     has_cats: false,
     adults_only: false,
-    activity_level: 'Moderado',
+    activity_level: 'Moderado (Paseos diarios, juego en casa)',
     preferred_size: 'Mediano (10-25kg)',
     preferred_age_group: 'Cualquiera',
     experience_level: 'Soy primerizo (No tengo experiencia)',
@@ -26,13 +28,11 @@ export default function OnboardingPage() {
   const handleLogout = async () => {
     await supabase.auth.signOut();
     if (typeof window !== 'undefined') {
-      localStorage.clear();
       sessionStorage.clear();
     }
     router.push('/login');
   };
 
-  // Verify if session exists and is valid on Supabase Auth server
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user }, error }) => {
       if (error || !user) {
@@ -40,11 +40,35 @@ export default function OnboardingPage() {
         return;
       }
       const searchParams = new URLSearchParams(window.location.search);
-      if (searchParams.get('edit') !== 'true') {
-        supabase.from('user_preferences').select('user_id').eq('user_id', user.id).single().then(({ data }) => {
-          if (data) router.push('/mi-cuenta'); // Already completed
-        });
-      }
+      const edit = searchParams.get('edit') === 'true';
+      setIsEditMode(edit);
+
+      supabase.from('user_preferences').select('*').eq('user_id', user.id).single().then(({ data }) => {
+        if (data) {
+          if (!edit) {
+            router.push('/mi-cuenta');
+            return;
+          }
+          const normalizeActivity = (val?: string) => {
+            const v = (val || '').toLowerCase();
+            if (v.includes('bajo')) return 'Bajo (Tranquila, paseos cortos)';
+            if (v.includes('alto')) return 'Alto (Súper activa, salir a correr, excursiones)';
+            return 'Moderado (Paseos diarios, juego en casa)';
+          };
+          const adultsOnly = !data.has_kids && !data.has_dogs && !data.has_cats;
+          setFormData({
+            housing_type: data.housing_type || 'Departamento / Espacio chico',
+            has_kids: Boolean(data.has_kids),
+            has_dogs: Boolean(data.has_dogs),
+            has_cats: Boolean(data.has_cats),
+            adults_only: adultsOnly,
+            activity_level: normalizeActivity(data.activity_level),
+            preferred_size: data.preferred_size || 'Mediano (10-25kg)',
+            preferred_age_group: data.preferred_age_group || 'Cualquiera',
+            experience_level: data.experience_level || 'Soy primerizo (No tengo experiencia)',
+          });
+        }
+      });
     });
   }, [router]);
 
@@ -94,7 +118,6 @@ export default function OnboardingPage() {
     if (!error) {
       router.push('/mi-cuenta');
     } else {
-      // If user was deleted or foreign key constraint failed, clean up session
       if (error.message.includes('foreign key constraint') || error.message.includes('user_preferences_user_id_fkey')) {
         await handleLogout();
       } else {
@@ -112,15 +135,26 @@ export default function OnboardingPage() {
 
         <div className={styles.topBar}>
           <span className={styles.stepBadge}>Paso {step} de 4</span>
-          <button onClick={handleLogout} className={styles.logoutBtn} title="Cerrar Sesión">
-            <LogOut size={15} /> Cerrar Sesión
-          </button>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            {isEditMode && (
+              <Link href="/mi-cuenta" className={styles.logoutBtn} style={{ textDecoration: 'none' }}>
+                <ArrowLeft size={15} /> Volver
+              </Link>
+            )}
+            <button type="button" onClick={handleLogout} className={styles.logoutBtn} title="Cerrar Sesión">
+              <LogOut size={15} /> Cerrar Sesión
+            </button>
+          </div>
         </div>
 
         <div className={styles.header}>
           <Dog size={32} color="var(--primary-orange)" />
           <h1>Huellita Match AI</h1>
-          <p>Ayúdanos a encontrar tu compañero ideal respondiendo unas breves preguntas.</p>
+          <p>
+            {isEditMode
+              ? 'Actualiza tus preferencias para recalcular tu compatibilidad con nuestros peludos.'
+              : 'Ayúdanos a encontrar tu compañero ideal respondiendo unas breves preguntas.'}
+          </p>
         </div>
 
         {errorMsg && (
@@ -137,9 +171,9 @@ export default function OnboardingPage() {
               <div className={styles.formGroup}>
                 <label>¿Dónde vives?</label>
                 <select name="housing_type" value={formData.housing_type} onChange={handleChange}>
-                  <option>Departamento / Espacio chico</option>
-                  <option>Casa chica (patio chico/sin patio)</option>
-                  <option>Casa grande (patio amplio/jardín)</option>
+                  <option value="Departamento / Espacio chico">Departamento / Espacio chico</option>
+                  <option value="Casa chica (patio chico/sin patio)">Casa chica (patio chico/sin patio)</option>
+                  <option value="Casa grande (patio amplio/jardín)">Casa grande (patio amplio/jardín)</option>
                 </select>
               </div>
               <div className={styles.formGroup}>
@@ -170,16 +204,16 @@ export default function OnboardingPage() {
               <div className={styles.formGroup}>
                 <label>¿Cómo es tu nivel de actividad y rutina diaria?</label>
                 <select name="activity_level" value={formData.activity_level} onChange={handleChange}>
-                  <option>Bajo (Tranquila, paseos cortos)</option>
-                  <option>Moderado (Paseos diarios, juego en casa)</option>
-                  <option>Alto (Súper activa, salir a correr, excursiones)</option>
+                  <option value="Bajo (Tranquila, paseos cortos)">Bajo (Tranquila, paseos cortos)</option>
+                  <option value="Moderado (Paseos diarios, juego en casa)">Moderado (Paseos diarios, juego en casa)</option>
+                  <option value="Alto (Súper activa, salir a correr, excursiones)">Alto (Súper activa, salir a correr, excursiones)</option>
                 </select>
               </div>
               <div className={styles.formGroup}>
                 <label>¿Tienes experiencia previa teniendo perros?</label>
                 <select name="experience_level" value={formData.experience_level} onChange={handleChange}>
-                  <option>Soy primerizo (No tengo experiencia)</option>
-                  <option>Tengo experiencia previa</option>
+                  <option value="Soy primerizo (No tengo experiencia)">Soy primerizo (No tengo experiencia)</option>
+                  <option value="Tengo experiencia previa">Tengo experiencia previa</option>
                 </select>
               </div>
             </div>
@@ -191,20 +225,20 @@ export default function OnboardingPage() {
               <div className={styles.formGroup}>
                 <label>¿Qué tamaño prefieres?</label>
                 <select name="preferred_size" value={formData.preferred_size} onChange={handleChange}>
-                  <option>Pequeño (&lt;10kg)</option>
-                  <option>Mediano (10-25kg)</option>
-                  <option>Grande (&gt;25kg)</option>
-                  <option>Sin preferencia</option>
+                  <option value="Pequeño (<10kg)">Pequeño (&lt;10kg)</option>
+                  <option value="Mediano (10-25kg)">Mediano (10-25kg)</option>
+                  <option value="Grande (>25kg)">Grande (&gt;25kg)</option>
+                  <option value="Sin preferencia">Sin preferencia</option>
                 </select>
               </div>
               <div className={styles.formGroup}>
                 <label>¿Qué edad te gustaría que tuviera?</label>
                 <select name="preferred_age_group" value={formData.preferred_age_group} onChange={handleChange}>
-                  <option>Cachorro (0-12m)</option>
-                  <option>Joven (1-3a)</option>
-                  <option>Adulto (3-7a)</option>
-                  <option>Senior (&gt;7a)</option>
-                  <option>Cualquiera</option>
+                  <option value="Cachorro (0-12m)">Cachorro (0-12m)</option>
+                  <option value="Joven (1-3a)">Joven (1-3a)</option>
+                  <option value="Adulto (3-7a)">Adulto (3-7a)</option>
+                  <option value="Senior (>7a)">Senior (&gt;7a)</option>
+                  <option value="Cualquiera">Cualquiera</option>
                 </select>
               </div>
             </div>
@@ -222,13 +256,13 @@ export default function OnboardingPage() {
 
         <div className={styles.footer}>
           {step > 1 && (
-            <button className={styles.btnSecondary} onClick={handlePrev}>Atrás</button>
+            <button type="button" className={styles.btnSecondary} onClick={handlePrev}>Atrás</button>
           )}
           {step < 4 ? (
-            <button className={styles.btnPrimary} onClick={handleNext}>Siguiente</button>
+            <button type="button" className={styles.btnPrimary} onClick={handleNext}>Siguiente</button>
           ) : (
-            <button className={styles.btnPrimary} onClick={handleSubmit} disabled={loading}>
-              {loading ? 'Calculando...' : '¡Descubrir mi Match!'}
+            <button type="button" className={styles.btnPrimary} onClick={handleSubmit} disabled={loading}>
+              {loading ? 'Calculando...' : isEditMode ? 'Guardar Preferencias' : '¡Descubrir mi Match!'}
             </button>
           )}
         </div>

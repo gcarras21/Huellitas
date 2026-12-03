@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
-
 :root {
   --bg-color: #faf8f5;
   --panel-bg: #ffffff;
@@ -29,9 +27,50 @@
 }
 
 body {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-outfit), 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-color);
   color: var(--text-dark);
+}
+
+.page-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text-dark);
+  line-height: 1.25;
+  margin-bottom: 0.25rem;
+}
+
+.page-subtitle {
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton-box {
+  background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+  border-radius: 12px;
 }
 
 a {
@@ -42,7 +81,7 @@ a {
 /* --- MASTER LAYOUT --- */
 .master-layout {
   display: flex;
-  height: 100vh;
+  height: 100dvh;
   padding: 1.25rem;
   gap: 1.5rem;
   background-color: var(--bg-color);
@@ -496,46 +535,106 @@ a {
   color: white;
   border: none;
   border-radius: 50%;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s;
 }
 
-/* --- MOBILE RESPONSIVE QUERIES --- */
+.ai-input-wrapper button:hover {
+  background: var(--primary-orange-hover);
+}
+
+/* --- TABLET & MOBILE RESPONSIVE QUERIES --- */
 .mobile-top-bar {
   display: none;
+}
+
+.mobile-close-sidebar {
+  display: none;
+}
+
+@media (max-width: 1120px) and (min-width: 769px) {
+  .master-layout {
+    padding: 0.85rem;
+    gap: 1rem;
+  }
+
+  .sidebar {
+    width: 225px;
+    padding: 1.25rem 0.9rem;
+  }
+
+  .main-content {
+    padding: 1.5rem;
+  }
+
+  .bento-grid,
+  .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .col-span-3 {
+    grid-column: span 2;
+  }
 }
 
 @media (max-width: 768px) {
   .master-layout {
     flex-direction: column;
     padding: 0;
+    height: 100dvh;
+  }
+
+  .page-title {
+    font-size: 1.45rem;
   }
 
   .sidebar {
     position: fixed;
     top: 0;
     left: 0;
-    height: 100vh;
+    height: 100dvh;
+    width: min(290px, 85vw);
     z-index: 1000;
     transform: translateX(-100%);
     transition: transform 0.3s ease;
+    overflow-y: auto;
   }
   
   .sidebar.open {
     transform: translateX(0);
   }
 
+  .mobile-close-sidebar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    width: 34px;
+    height: 34px;
+    color: var(--text-dark);
+    cursor: pointer;
+  }
+
   .main-content {
     border-radius: 0;
-    padding: 1.5rem;
+    padding: 1.15rem;
+    padding-bottom: 5.5rem;
     width: 100%;
     margin-top: 60px; /* Space for top bar */
     border: none;
+    height: calc(100dvh - 60px);
   }
 
-  .bento-grid {
+  .bento-grid,
+  .dashboard-grid {
     grid-template-columns: 1fr;
   }
 
@@ -544,7 +643,7 @@ a {
   }
 
   .stats-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .ai-panel {
@@ -558,8 +657,10 @@ a {
   }
 
   .ai-toggle-btn {
-    bottom: 1.5rem;
-    right: 1.5rem;
+    bottom: 1.15rem;
+    right: 1.15rem;
+    width: 54px;
+    height: 54px;
   }
   
   .mobile-top-bar {
@@ -573,9 +674,10 @@ a {
     border-bottom: 1px solid var(--border-color);
     z-index: 900;
     align-items: center;
-    padding: 0 1.5rem;
-    gap: 1rem;
-    font-size: 1.1rem;
+    justify-content: space-between;
+    padding: 0 1rem;
+    gap: 0.75rem;
+    font-size: 1.05rem;
     font-weight: 700;
   }
   
@@ -587,5 +689,29 @@ a {
     bottom: 0;
     background: rgba(0,0,0,0.5);
     z-index: 950;
+  }
+}
+
+@media print {
+  .sidebar,
+  .mobile-top-bar,
+  .ai-toggle-btn,
+  .ai-panel,
+  .no-print {
+    display: none !important;
+  }
+  .master-layout {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    background: #fff;
+  }
+  .main-content {
+    margin: 0;
+    padding: 0;
+    border: none;
+    overflow: visible;
+    box-shadow: none;
   }
 }

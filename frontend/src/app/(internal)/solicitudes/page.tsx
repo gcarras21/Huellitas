@@ -3,11 +3,12 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase/client';
 import { 
-  Bot, Clock, FileText, Dog, CheckCircle2, XCircle, 
-  ChevronRight, Printer, X, Sparkles, User, Mail, 
-  Home, Heart, AlertCircle, Save, Send, ShieldCheck, ClipboardList
+  Bot, Clock, FileText, Dog, CheckCircle2,
+  Printer, X, Sparkles, User, Home, Save, ShieldCheck, ClipboardList, Search, Trash2
 } from 'lucide-react';
 import styles from './solicitudes.module.css';
+import { useToast } from '@/components/ToastProvider';
+import { DEFAULT_DOG_IMAGE, formatDateES, handleDogImageError, translateRequestStatus } from '@/lib/formatters';
 
 const KANBAN_COLUMNS = [
   { id: 'pending', title: '📥 Recibidas', color: '#64748b' },
@@ -34,8 +35,8 @@ interface EvaluationData {
 const defaultEvaluation: EvaluationData = {
   housing_status: 'Propia',
   yard_security: 'Patio bardeado completamente y seguro',
-  sleep_area: 'Dentro de la casa',
-  alone_hours: '4 a 8 horas',
+  sleep_area: 'Dentro de la casa con la familia',
+  alone_hours: '4 a 8 horas (Jornada laboral típica)',
   primary_carer: '',
   vacation_plan: '',
   vet_budget_confirmed: true,
@@ -43,6 +44,14 @@ const defaultEvaluation: EvaluationData = {
   evaluator_notes: '',
   verdict: 'Favorable para Entrevista'
 };
+
+function translateRole(role?: string) {
+  const r = (role || 'client').toLowerCase();
+  if (r === 'admin') return 'Administrador';
+  if (r === 'supervisor') return 'Supervisor';
+  if (r === 'staff' || r === 'employee') return 'Staff';
+  return 'Adoptante';
+}
 
 // Calculate match percentage and highlights dynamically if missing
 function computeCompatibility(dog: any, prefs: any) {
@@ -101,9 +110,11 @@ function computeCompatibility(dog: any, prefs: any) {
 }
 
 export default function SolicitudesPage() {
+  const { toast, confirmAction } = useToast();
   const [requests, setRequests] = useState<any[]>([]);
   const [preferencesMap, setPreferencesMap] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Modal State (Carta del Adoptante)
   const [selectedRequest, setSelectedRequest] = useState<any | null>(null);
@@ -184,7 +195,9 @@ export default function SolicitudesPage() {
 
   // Handle phase change (update in DB + local state)
   const updateRequestStatus = async (reqId: string, newStatus: string) => {
-    // Optimistic update
+    const targetReq = requests.find(r => r.id === reqId) || selectedRequest;
+    const prevStatus = targetReq?.status;
+
     setRequests(prev => prev.map(r => r.id === reqId ? { ...r, status: newStatus } : r));
     if (selectedRequest && selectedRequest.id === reqId) {
       setSelectedRequest((prev: any) => ({ ...prev, status: newStatus }));
@@ -197,17 +210,15 @@ export default function SolicitudesPage() {
 
     if (error) {
       console.error('Error al actualizar fase:', error);
-      alert('Error al actualizar fase de la solicitud: ' + (error.message || 'Error desconocido'));
+      toast('Error al actualizar fase: ' + (error.message || 'Error desconocido'), 'error');
       fetchRequests();
       return;
     }
 
-    // Automations upon approval
-    if (newStatus === 'approved') {
-      const targetReq = requests.find(r => r.id === reqId) || selectedRequest;
-      if (targetReq?.dog_id) {
-        await supabase.from('dogs').update({ is_adopted: true }).eq('id', targetReq.dog_id);
-      }
+    toast(`Solicitud movida a "${translateRequestStatus(newStatus)}".`, 'success');
+
+    if (newStatus === 'approved' && targetReq?.dog_id) {
+      await supabase.from('dogs').update({ is_adopted: true }).eq('id', targetReq.dog_id);
       try {
         const in15Days = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
         const { data: existingF } = await supabase.from('post_adoption_followups').select('id').eq('adoption_request_id', reqId);
@@ -222,6 +233,31 @@ export default function SolicitudesPage() {
       } catch (fErr) {
         console.warn('No se pudo crear seguimiento automático:', fErr);
       }
+    } else if (prevStatus === 'approved' && newStatus !== 'approved' && targetReq?.dog_id) {
+      const otherApproved = requests.some(r => r.id !== reqId && r.dog_id === targetReq.dog_id && r.status === 'approved');
+      if (!otherApproved) {
+        await supabase.from('dogs').update({ is_adopted: false }).eq('id', targetReq.dog_id);
+      }
+    }
+  };
+
+  const handleDeleteRequest = async (req: any) => {
+    const ok = await confirmAction({
+      title: 'Eliminar solicitud',
+      message: `¿Seguro que deseas eliminar la solicitud de ${req.profiles?.full_name || 'este adoptante'} para ${req.dogs?.name || 'este perrito'}?`,
+      confirmText: 'Eliminar',
+      danger: true,
+    });
+    if (!ok) return;
+
+    await supabase.from('post_adoption_followups').delete().eq('adoption_request_id', req.id);
+    const { error } = await supabase.from('adoption_requests').delete().eq('id', req.id);
+    if (error) {
+      toast('Error eliminando solicitud: ' + error.message, 'error');
+    } else {
+      setRequests(prev => prev.filter(r => r.id !== req.id));
+      setSelectedRequest(null);
+      toast('Solicitud eliminada.', 'success');
     }
   };
 
@@ -269,9 +305,10 @@ export default function SolicitudesPage() {
     setIsSaving(false);
 
     if (error) {
-      alert('Error al guardar la evaluación: ' + error.message);
+      toast('Error al guardar la evaluación: ' + error.message, 'error');
     } else {
       setSaveSuccessMsg('¡Evaluación guardada exitosamente!');
+      toast('Evaluación guardada exitosamente.', 'success');
       setRequests(prev => prev.map(r => r.id === selectedRequest.id ? { ...r, notes: notesStr, status: targetStatus } : r));
       setSelectedRequest((prev: any) => ({ ...prev, notes: notesStr, status: targetStatus }));
       
@@ -320,43 +357,76 @@ export default function SolicitudesPage() {
       });
       fetchRequests();
     } else {
-      alert("Se necesita al menos 1 perro y 1 adoptante registrado para crear una solicitud de prueba.");
+      toast("Se necesita al menos 1 perro y 1 adoptante registrado para crear una solicitud de prueba.", 'warning');
     }
   };
+
+  const filteredRequests = requests.filter(r => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (r.dogs?.name || '').toLowerCase().includes(q) ||
+      (r.profiles?.full_name || '').toLowerCase().includes(q) ||
+      (r.profiles?.email || '').toLowerCase().includes(q)
+    );
+  });
 
   const currentPrefs = selectedRequest ? preferencesMap[selectedRequest.client_id] : null;
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '1rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 className="page-title">Solicitudes de Adopción</h1>
           <p className="page-subtitle">Gestiona el proceso de adopción, revisa encuestas y evalúa a los adoptantes.</p>
         </div>
-        <button 
-          onClick={createMockRequest} 
-          style={{
-            backgroundColor: 'white', 
-            color: 'var(--text-dark)', 
-            border: '1px solid var(--border-color)', 
-            padding: '0.65rem 1.25rem', 
-            borderRadius: '8px', 
-            fontWeight: 600, 
-            cursor: 'pointer', 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '8px',
-            fontSize: '0.85rem'
-          }}
-        >
-          <FileText size={18} /> Generar Solicitud de Prueba
-        </button>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', background: 'white', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.5rem 0.9rem', minWidth: '220px' }}>
+            <Search size={16} color="var(--text-muted)" style={{ marginRight: '8px', flexShrink: 0 }} />
+            <input
+              type="text"
+              placeholder="Buscar perro o adoptante..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.88rem', fontFamily: 'inherit' }}
+            />
+          </div>
+          {process.env.NODE_ENV === 'development' && (
+            <button
+              type="button"
+              onClick={createMockRequest}
+              style={{
+                backgroundColor: 'white',
+                color: 'var(--text-dark)',
+                border: '1px solid var(--border-color)',
+                padding: '0.6rem 1rem',
+                borderRadius: '8px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '0.82rem',
+                fontFamily: 'inherit'
+              }}
+            >
+              <FileText size={16} /> Solicitud de Prueba (Dev)
+            </button>
+          )}
+        </div>
       </div>
 
       {/* --- KANBAN BOARD --- */}
+      {loading ? (
+        <div className={styles.kanbanContainer}>
+          {[1, 2, 3, 4, 5].map(i => (
+            <div key={i} className="skeleton-box" style={{ height: '320px' }} />
+          ))}
+        </div>
+      ) : (
       <div className={styles.kanbanContainer}>
         {KANBAN_COLUMNS.map(column => {
-          const columnReqs = requests.filter(r => r.status === column.id);
+          const columnReqs = filteredRequests.filter(r => r.status === column.id);
           
           return (
             <div 
@@ -440,6 +510,7 @@ export default function SolicitudesPage() {
           );
         })}
       </div>
+      )}
 
       {/* --- CARTA DE SOLICITUD DE ADOPCIÓN (MODAL COMPLETO) --- */}
       {selectedRequest && (
@@ -462,8 +533,9 @@ export default function SolicitudesPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} className="no-print">
                 <button
+                  type="button"
                   onClick={() => window.print()}
                   className={styles.btnSecondary}
                   style={{ padding: '6px 12px', fontSize: '0.8rem' }}
@@ -472,6 +544,15 @@ export default function SolicitudesPage() {
                   <Printer size={15} /> Imprimir
                 </button>
                 <button
+                  type="button"
+                  onClick={() => handleDeleteRequest(selectedRequest)}
+                  style={{ background: '#fff1f0', border: '1px solid #fecaca', borderRadius: '8px', cursor: 'pointer', color: '#dc2626', padding: '6px 9px', display: 'flex', alignItems: 'center' }}
+                  title="Eliminar solicitud"
+                >
+                  <Trash2 size={15} />
+                </button>
+                <button
+                  type="button"
                   onClick={() => setSelectedRequest(null)}
                   style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', padding: '6px' }}
                 >
@@ -523,12 +604,12 @@ export default function SolicitudesPage() {
                     </div>
                     <div className={styles.dataItem}>
                       <div className={styles.dataLabel}>Rol en el Sistema</div>
-                      <div className={styles.dataValue}>{selectedRequest.profiles?.role || 'Adoptante'}</div>
+                      <div className={styles.dataValue}>{translateRole(selectedRequest.profiles?.role)}</div>
                     </div>
                     <div className={styles.dataItem}>
                       <div className={styles.dataLabel}>Estado Actual</div>
-                      <div className={styles.dataValue} style={{ textTransform: 'capitalize', color: 'var(--primary-orange)' }}>
-                        {selectedRequest.status}
+                      <div className={styles.dataValue} style={{ color: 'var(--primary-orange)' }}>
+                        {translateRequestStatus(selectedRequest.status)}
                       </div>
                     </div>
                   </div>
@@ -579,11 +660,12 @@ export default function SolicitudesPage() {
                   <div className={styles.sectionTitle}>
                     <Dog size={16} color="var(--primary-orange)" /> Perrito Solicitado
                   </div>
-                  <div style={{ display: 'flex', gap: '14px', alignItems: 'center' }}>
-                    <img 
-                      src={selectedRequest.dogs?.photo_url || "https://images.unsplash.com/photo-1543466835-00a7907e9de1?q=80&w=600&auto=format&fit=crop"} 
-                      alt={selectedRequest.dogs?.name}
-                      style={{ width: '85px', height: '85px', borderRadius: '12px', objectFit: 'contain', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}
+                  <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <img
+                      src={selectedRequest.dogs?.photo_url || DEFAULT_DOG_IMAGE}
+                      alt={selectedRequest.dogs?.name || 'Perrito'}
+                      onError={handleDogImageError}
+                      style={{ width: '85px', height: '85px', borderRadius: '12px', objectFit: 'cover', objectPosition: 'center 20%', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}
                     />
                     <div style={{ flexGrow: 1 }}>
                       <h4 style={{ margin: '0 0 4px 0', fontSize: '1.15rem', color: '#1e293b' }}>
@@ -629,7 +711,7 @@ export default function SolicitudesPage() {
                 
                 {/* BANNER SI ESTÁ EN RECIBIDAS */}
                 {selectedRequest.status === 'pending' && (
-                  <div style={{ backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '12px', padding: '1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                  <div style={{ backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '12px', padding: '1.15rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#1e40af' }}>
                         Solicitud en fase Recibida
@@ -835,10 +917,14 @@ export default function SolicitudesPage() {
 
                     {selectedRequest.status !== 'approved' && (
                       <button
-                        onClick={() => {
-                          if (confirm(`¿Aprobar definitivamente la adopción de ${selectedRequest.dogs?.name || 'este perrito'} para ${selectedRequest.profiles?.full_name || 'este adoptante'}?`)) {
-                            handleSaveEvaluation('approved');
-                          }
+                        type="button"
+                        onClick={async () => {
+                          const ok = await confirmAction({
+                            title: 'Aprobar adopción',
+                            message: `¿Aprobar definitivamente la adopción de ${selectedRequest.dogs?.name || 'este perrito'} para ${selectedRequest.profiles?.full_name || 'este adoptante'}? Se marcará como adoptado y se agendará su seguimiento a 15 días.`,
+                            confirmText: 'Aprobar Adopción',
+                          });
+                          if (ok) handleSaveEvaluation('approved');
                         }}
                         disabled={isSaving}
                         className={styles.btnPrimary}
@@ -850,10 +936,15 @@ export default function SolicitudesPage() {
 
                     {selectedRequest.status !== 'rejected' && (
                       <button
-                        onClick={() => {
-                          if (confirm(`¿Seguro que deseas rechazar esta solicitud?`)) {
-                            handleSaveEvaluation('rejected');
-                          }
+                        type="button"
+                        onClick={async () => {
+                          const ok = await confirmAction({
+                            title: 'Rechazar solicitud',
+                            message: '¿Seguro que deseas rechazar esta solicitud de adopción?',
+                            confirmText: 'Rechazar',
+                            danger: true,
+                          });
+                          if (ok) handleSaveEvaluation('rejected');
                         }}
                         disabled={isSaving}
                         style={{
