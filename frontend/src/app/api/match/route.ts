@@ -69,7 +69,7 @@ export async function POST(request: Request) {
             const { data: userReqs } = await supabase
                 .from('adoption_requests')
                 .select('dog_id, status')
-                .eq('user_id', user_id)
+                .eq('client_id', user_id)
                 .neq('status', 'rejected');
             (userReqs || []).forEach((r) => {
                 if (r.dog_id) excludedIds.add(r.dog_id);

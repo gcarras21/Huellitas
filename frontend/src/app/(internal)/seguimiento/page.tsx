@@ -31,7 +31,7 @@ export default function SeguimientoPostAdopcion() {
         adoption_requests (
           id,
           dog_id,
-          user_id,
+          client_id,
           dogs (name, photo_url),
           profiles (full_name, id)
         )
