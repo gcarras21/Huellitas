@@ -66,7 +66,7 @@ Reglas MUY IMPORTANTES:
                     { role: "user", content: message }
                 ],
                 temperature: 0.7,
-                max_tokens: 500
+                max_tokens: 2048
             })
         });
 
